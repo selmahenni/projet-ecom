@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Compte administrateur du back-office (authentification de production).
+model Admin {
+  id           BigInt    @id @default(autoincrement())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         AdminRole @default(ADMIN)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  lastLoginAt  DateTime?
+}
+
+/// Rôle d'un administrateur. `OWNER` = compte maître (gère l'équipe).
+enum AdminRole {
+  OWNER
+  ADMIN
+}
+
+/// Catégorie du catalogue, gérée depuis le back-office.
+model Category {
+  id        BigInt    @id @default(autoincrement())
+  name      String
+  slug      String    @unique
+  products  Product[]
+  createdAt DateTime  @default(now())
+}
+
+/// Produit du catalogue. Le modèle est aligné sur les besoins de la vitrine :
+/// tailles et couleurs sont dénormalisées (tableau / JSON) pour un affichage direct.
+model Product {
+  id             BigInt   @id @default(autoincrement())
+  categoryId     BigInt
+  category       Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name           String
+  slug           String   @unique
+  description    String?
+  price          Float
+  compareAtPrice Float?
+  badge          String? // "Nouveau" | "Promo" | null
+  imageUrl       String
+  imageAlt       String?
+  sizes          String[] // ex. ["S","M","L"]
+  colors         Json // ex. [{ "name": "Camel", "hex": "#c19a6b" }]
+  stock          Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  @@index([categoryId])
+}
+
+/// Commande passée par un client (paiement à la livraison).
+model Order {
+  id            BigInt      @id @default(autoincrement())
+  status        OrderStatus @default(PENDING)
+  customerName  String
+  customerPhone String
+  wilayaCode    String
+  address       String
+  totalAmount   Float
+  createdAt     DateTime    @default(now())
+  items         OrderItem[]
+}
+
+/// Ligne de commande : instantané figé de l'article au moment de l'achat.
+model OrderItem {
+  id        BigInt @id @default(autoincrement())
+  orderId   BigInt
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  title     String
+  imageUrl  String
+  unitPrice Float
+  size      String
+  color     String
+  quantity  Int
+
+  @@index([orderId])
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
